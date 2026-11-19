@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  BarChart3, Bell, Briefcase, Building2, Crown, Gem, Home, Loader2, LogOut, Menu,
+  BarChart3, Bell, Briefcase, Building2, Crown, Gem, Gift, Home, Loader2, LogOut, Menu,
   MessageSquare, Search, Settings, ShieldCheck, Star, Trophy, User, Users, X, Headphones,
 } from 'lucide-react'
 import { profileApi } from '@/lib/api-client'
@@ -17,6 +17,7 @@ const NAV = [
   { href: '/feed',        Icon: Home,          label: 'Home' },
   { href: '/network',     Icon: Users,         label: 'Network' },
   { href: '/jobs',        Icon: Briefcase,     label: 'Jobs' },
+  { href: '/offers',      Icon: Gift,          label: 'Offers' },
   { href: '/messages',    Icon: MessageSquare, label: 'Messages' },
   { href: '/leaderboard', Icon: Trophy,        label: 'Top' },
   { href: '/reviews',     Icon: Star,          label: 'Reviews' },
