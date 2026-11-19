@@ -16,11 +16,19 @@ import ImageLightbox from '@/components/ImageLightbox'
 // Top-level client wrapper. Receives initial posts from the server page so
 // the first paint already has content; SWR takes over for subsequent updates.
 export default function Feed({ initialPosts = [] }) {
-  const { data: posts } = useSWR(
+  const [tag, setTag] = useState(null)
+  const { data: allPosts } = useSWR(
     'feed',
     async () => (await postApi.feed(undefined, 20)).items || [],
     { fallbackData: initialPosts, revalidateOnFocus: false }
   )
+  // Trending tag picked in the sidebar → the feed narrows to posts with that #tag.
+  const { data: tagPosts } = useSWR(
+    tag ? ['feed-tag', tag] : null,
+    async () => (await postApi.feed(undefined, 20, tag)).items || [],
+    { revalidateOnFocus: false }
+  )
+  const posts = tag ? tagPosts : allPosts
   const { profile } = useAuthStore()
 
   return (
@@ -29,7 +37,7 @@ export default function Feed({ initialPosts = [] }) {
         {/* Left sidebar */}
         <aside className="hidden md:block space-y-3">
           <ProfileSidebar profile={profile} />
-          <TrendingTags />
+          <TrendingTags active={tag} onSelect={(t) => setTag((cur) => (cur === t ? null : t))} />
         </aside>
 
         {/* Feed */}
@@ -41,11 +49,19 @@ export default function Feed({ initialPosts = [] }) {
             <LiveNowStrip />
           </div>
           <Composer />
+          {tag && (
+            <div className="flex items-center justify-between bg-accent-lt border border-accent/20 rounded-xl px-4 py-2.5">
+              <span className="text-[13px] font-bold text-gray-700">Posts tagged <span className="text-accent">#{tag}</span></span>
+              <button onClick={() => setTag(null)} className="inline-flex items-center gap-1 text-[12px] font-bold text-gray-500 hover:text-gray-800 transition">
+                <X className="w-3.5 h-3.5" strokeWidth={2.5} /> Clear
+              </button>
+            </div>
+          )}
           {!posts
             ? Array(4).fill(0).map((_, i) => <SkeletonPost key={i} />)
             : posts.length === 0
               ? (
-                <div className="bg-white border border-gray-200 rounded-xl p-12 text-center text-gray-500 text-sm font-bold">No posts yet — be the first.</div>
+                <div className="bg-white border border-gray-200 rounded-xl p-12 text-center text-gray-500 text-sm font-bold">{tag ? `No recent posts tagged #${tag}.` : 'No posts yet — be the first.'}</div>
               )
               : posts.map((post) => <PostCard key={post.id} post={post} />)
           }
@@ -197,16 +213,27 @@ function ProfileSidebar({ profile }) {
   )
 }
 
-function TrendingTags() {
-  const TAGS = ['#FPS', '#JustChatting', '#Valorant', '#Minecraft', '#IRL', '#Music']
+// Most-used #hashtags of the last 7 days (GET /api/posts/trending-tags).
+function TrendingTags({ active, onSelect }) {
+  const { data } = useSWR('trending-tags', () => postApi.trendingTags(8), { refreshInterval: 5 * 60_000, revalidateOnFocus: false })
+  const tags = data?.items ?? null
   return (
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
       <div className="text-[12.5px] font-extrabold text-gray-500 uppercase tracking-wider mb-3">Trending Tags</div>
-      <div className="flex flex-wrap gap-1.5">
-        {TAGS.map((t) => (
-          <span key={t} className="text-[11.5px] text-accent bg-accent-lt font-bold px-2.5 py-1 rounded-full cursor-pointer hover:bg-accent hover:text-white transition">{t}</span>
-        ))}
-      </div>
+      {!tags ? (
+        <div className="text-[11.5px] text-gray-400">Loading…</div>
+      ) : tags.length === 0 ? (
+        <div className="text-[11.5px] text-gray-400">No trending tags yet — add a #tag to your post.</div>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {tags.map(({ tag, posts }) => (
+            <button key={tag} onClick={() => onSelect(tag)} title={`${posts} post${posts === 1 ? '' : 's'} this week`}
+              className={`text-[11.5px] font-bold px-2.5 py-1 rounded-full transition ${active === tag ? 'bg-accent text-white' : 'text-accent bg-accent-lt hover:bg-accent hover:text-white'}`}>
+              #{tag}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

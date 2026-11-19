@@ -287,6 +287,7 @@ export default function JobsPage() {
               <JobCard key={job.id}
                 job={job}
                 applied={applied.has(job.id)}
+                own={Boolean(user?.id) && job.company?.ownerId === user.id}
                 onApply={() => setSelected(job)} />
             ))}
           </div>
@@ -336,7 +337,11 @@ export default function JobsPage() {
                   </ul>
                 </div>
               )}
-              {!applied.has(selected.id) && (
+              {selected.company?.ownerId === user?.id ? (
+                <div className="pt-3 border-t border-rule text-[13px] text-muted">
+                  This is your listing — manage it and its applicants in <Link href="/jobs/manage" className="text-accent font-bold">Manage jobs</Link>.
+                </div>
+              ) : !applied.has(selected.id) && (
                 <div className="pt-2 border-t border-rule">
                   <div className="text-[11px] font-semibold text-muted uppercase tracking-wider mb-2 mt-2">Your application</div>
                   <textarea rows={4} placeholder="Why are you a great fit? Mention your audience, niche, past collabs…"
@@ -348,7 +353,7 @@ export default function JobsPage() {
                   </button>
                 </div>
               )}
-              {applied.has(selected.id) && (
+              {applied.has(selected.id) && selected.company?.ownerId !== user?.id && (
                 <div className="pt-3 border-t border-rule">
                   <div className="inline-flex items-center gap-1.5 px-4 py-2 bg-green-50 text-green-700 font-semibold rounded-full text-[13.5px]">
                     <Check className="w-4 h-4" strokeWidth={3} /> Application submitted
@@ -364,7 +369,7 @@ export default function JobsPage() {
 }
 
 // ──────────────── Card ────────────────
-function JobCard({ job, applied, onApply }) {
+function JobCard({ job, applied, own, onApply }) {
   return (
     <div className="bg-white border border-rule rounded-2xl p-4 flex items-start gap-3.5 hover:border-[#C4BDE8] hover:shadow-[0_2px_16px_rgba(124,58,237,0.07)] transition cursor-pointer"
       onClick={onApply}>
@@ -389,7 +394,9 @@ function JobCard({ job, applied, onApply }) {
       </div>
 
       <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-        {applied ? (
+        {own ? (
+          <span className="text-[12px] font-semibold text-muted px-3 py-1.5">Your listing</span>
+        ) : applied ? (
           <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-green-600 px-3 py-1.5">
             <Check className="w-3.5 h-3.5" strokeWidth={3} /> Applied
           </span>

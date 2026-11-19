@@ -291,6 +291,10 @@ export default async function PricingPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/logo-wordmark.svg" alt="StreamLink" className="h-6 w-auto" />
           </Link>
+          <nav className="flex gap-4 text-[12px] font-bold text-gray-500">
+            <Link href="/privacy" className="hover:text-gray-900">Privacy</Link>
+            <Link href="/terms" className="hover:text-gray-900">Terms</Link>
+          </nav>
           <div className="md:ml-auto text-[11.5px] text-gray-400">
             © {new Date().getFullYear()} StreamLink · Built for streamers, by streamers.
           </div>

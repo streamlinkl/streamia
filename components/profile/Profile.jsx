@@ -4,7 +4,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import {
-  BarChart3, Bookmark, Camera, Check, Clock, Eye, FileText, Handshake,
+  BarChart3, Bookmark, Camera, Check, Clock, Eye, FileText, Gift, Handshake,
   Loader2, MapPin, Pencil, Plus, Radio, Rocket, Users, X,
 } from 'lucide-react'
 import { connectionApi, favoritesApi, followApi, platformApi, postApi, profileApi, uploadFile } from '@/lib/api-client'
@@ -12,6 +12,8 @@ import { useAuthStore, useAppStore } from '@/lib/store'
 import RoleBadge from '@/components/RoleBadge'
 import PostCard from '@/components/feed/PostCard'
 import PremiumBadge from '@/components/PremiumBadge'
+import ScheduleTab from '@/components/profile/ScheduleTab'
+import SendOfferModal from '@/components/offers/SendOfferModal'
 
 const ImageCropModal = dynamic(() => import('@/components/ImageCropModal'), { ssr: false })
 
@@ -67,15 +69,6 @@ function StreamStatusPill({ profile, setProfile }) {
 
 const TABS = ['Posts', 'Schedule', 'Stats']
 
-const SCHEDULE = [
-  { day: 'Monday',    time: '8:00 PM', game: 'Valorant Ranked',      duration: '4h', platform: 'twitch' },
-  { day: 'Wednesday', time: '7:00 PM', game: 'Just Chatting + Games', duration: '3h', platform: 'twitch' },
-  { day: 'Friday',    time: '9:00 PM', game: 'New Release Friday',    duration: '5h', platform: 'kick' },
-  { day: 'Saturday',  time: '3:00 PM', game: 'Subscriber Stream',     duration: '6h', platform: 'twitch' },
-  { day: 'Sunday',    time: '5:00 PM', game: 'Chill Variety Stream',  duration: '4h', platform: 'youtube' },
-]
-const PLATFORM_DOT = { twitch: 'bg-purple-500', kick: 'bg-green-500', youtube: 'bg-red-500' }
-
 export default function Profile({ initialProfile, initialPosts = [], viewingOwn }) {
   const router = useRouter()
   const { profile: myProfile, fetchProfile } = useAuthStore()
@@ -127,6 +120,7 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
   const isOwnProfile = viewingOwn || profile?.id === myProfile?.id
   const me = useAuthStore((s) => s.user)
   const isBrandViewer = me?.role === 'company' || me?.role === 'admin'
+  const [showOffer, setShowOffer] = useState(false)
 
   // Only company / admin viewers can favourite a creator (Block F).
   useEffect(() => {
@@ -317,6 +311,12 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
                 </button>
               ) : (
                 <>
+                  {isBrandViewer && profile.role !== 'company' && (
+                    <button onClick={() => setShowOffer(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-bold bg-gray-900 text-white hover:bg-black transition">
+                      <Gift className="w-3.5 h-3.5" strokeWidth={2.5} /> Send offer
+                    </button>
+                  )}
                   {isBrandViewer && (
                     <button onClick={toggleFavorite} disabled={favoriteBusy}
                       aria-label={isFavorited ? 'Remove from favourites' : 'Save to favourites'}
@@ -469,30 +469,7 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
             </div>
           )}
 
-          {tab === 'Schedule' && (
-            <div className="space-y-2">
-              <h3 className="font-extrabold text-[15px] mb-3">Stream Schedule</h3>
-              {SCHEDULE.map((s, i) => (
-                <div key={i} className="flex items-center gap-4 p-4 border border-gray-200 rounded-xl hover:border-accent hover:bg-accent-lt transition">
-                  <div className="text-center w-16 flex-shrink-0">
-                    <div className="text-[11px] font-extrabold text-accent uppercase">{s.day.slice(0, 3)}</div>
-                    <div className="text-[12.5px] font-bold text-gray-700">{s.time}</div>
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-[13.5px] font-bold">{s.game}</div>
-                    <div className="flex items-center gap-1.5 text-[11.5px] text-gray-400 mt-0.5">
-                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${PLATFORM_DOT[s.platform] || 'bg-gray-400'}`} />
-                      <span className="capitalize">{s.platform}</span>
-                      <span>· {s.duration}</span>
-                    </div>
-                  </div>
-                  <div className="inline-flex items-center gap-1 text-[11px] text-gray-300">
-                    <Clock className="w-3 h-3" strokeWidth={2.5} /> {s.duration}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          {tab === 'Schedule' && <ScheduleTab profileId={profile.id} isOwn={isOwnProfile} />}
 
           {tab === 'Stats' && (
             <div>
@@ -531,6 +508,8 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
           onCancel={() => setCropTarget(null)}
           onConfirm={handleCroppedUpload} />
       )}
+
+      {showOffer && <SendOfferModal creator={profile} onClose={() => setShowOffer(false)} />}
 
       {/* Connections modal */}
       {showConnections && (

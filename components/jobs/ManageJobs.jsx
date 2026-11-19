@@ -11,7 +11,8 @@ import {
   X,
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import { companyApi, jobApi } from '@/lib/api-client'
+import { jobApi } from '@/lib/api-client'
+import { fetchMyCompanies } from '@/lib/my-companies'
 import { useAppStore, useAuthStore } from '@/lib/store'
 
 const JOB_TYPES = ['Sponsored Stream', 'Ambassador', 'Full Time', 'Contract', 'Event']
@@ -63,14 +64,14 @@ export default function ManageJobsPage() {
   const [loadingJobs, setLoadingJobs] = useState(false)
   const [showNew, setShowNew] = useState(false)
   const [applicationsFor, setApplicationsFor] = useState(null) // job object
+  const [publishing, setPublishing] = useState(null) // unpaid draft to pay for
 
   const isCompany = user?.role === 'company' || user?.role === 'admin'
 
   useEffect(() => {
     if (!isCompany) return
-    companyApi.list(undefined, 100)
-      .then((r) => {
-        const mine = (r?.items || []).filter((c) => c.ownerId === user?.id)
+    fetchMyCompanies(user?.id)
+      .then((mine) => {
         setCompanies(mine)
         if (mine.length > 0) setSelected(mine[0])
       })
@@ -81,7 +82,8 @@ export default function ManageJobsPage() {
     if (!selected?.id) return
     setLoadingJobs(true)
     try {
-      const res = await jobApi.list({ companyId: selected.id, limit: 50 })
+      // 'all' also returns unpaid drafts (owner only) so they can be paid for later.
+      const res = await jobApi.list({ companyId: selected.id, isActive: 'all', limit: 50 })
       setJobs(res.items || [])
     } catch (e) { showToast(e.message || 'Failed', 'error') }
     setLoadingJobs(false)
@@ -192,13 +194,23 @@ export default function ManageJobsPage() {
                       {j.payMin ? `$${j.payMin}–${j.payMax || j.payMin} / ${j.payPeriod || 'stream'}` : 'Negotiable'}
                     </td>
                     <td className="px-4 py-3">
-                      {j.isActive
-                        ? <span className="text-[10.5px] font-extrabold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Active</span>
-                        : <span className="text-[10.5px] font-extrabold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">Inactive</span>}
+                      {j.paymentStatus === 'unpaid' && !j.isActive
+                        ? <span className="text-[10.5px] font-extrabold bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full whitespace-nowrap">Unpaid draft</span>
+                        : j.expiresAt && new Date(j.expiresAt) < new Date()
+                          ? <span className="text-[10.5px] font-extrabold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">Expired</span>
+                          : j.isActive
+                            ? <span className="text-[10.5px] font-extrabold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Active</span>
+                            : <span className="text-[10.5px] font-extrabold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">Inactive</span>}
                     </td>
                     <td className="px-4 py-3 text-gray-400 text-[12px]">{formatDistanceToNow(new Date(j.createdAt), { addSuffix: true })}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-1.5">
+                        {j.paymentStatus === 'unpaid' && !j.isActive && (
+                          <button onClick={() => setPublishing(j)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-white btn-gradient rounded-full transition">
+                            Publish
+                          </button>
+                        )}
                         <button onClick={() => setApplicationsFor(j)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-accent border border-accent/30 hover:bg-accent-lt rounded-full transition">
                           <Users className="w-3 h-3" strokeWidth={2.25} /> Applicants
@@ -227,6 +239,10 @@ export default function ManageJobsPage() {
         />
       )}
 
+      {publishing && (
+        <PublishModal job={publishing} onClose={() => setPublishing(null)} showToast={showToast} />
+      )}
+
       {/* Applications modal */}
       {applicationsFor && (
         <ApplicationsModal
@@ -245,6 +261,47 @@ const DURATION_OPTIONS = [
   { days: 14, price: 49, label: '14 days' },
   { days: 30, price: 79, label: '30 days' },
 ]
+
+// Pay for an unpaid draft (e.g. a checkout that was abandoned).
+function PublishModal({ job, onClose, showToast }) {
+  const [days, setDays] = useState(7)
+  const [busy, setBusy] = useState(false)
+  const pay = async () => {
+    setBusy(true)
+    try {
+      const { url } = await jobApi.checkout(job.id, days)
+      if (!url) throw new Error('Stripe checkout temporarily unavailable. Please try again.')
+      window.location.href = url
+    } catch (e) {
+      showToast(e.message || 'Failed', 'error')
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-1">
+          <h3 className="text-[15px] font-extrabold">Publish “{job.title}”</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-700"><X className="w-4 h-4" strokeWidth={2.5} /></button>
+        </div>
+        <p className="text-[12.5px] text-gray-400 mb-4">Pick how long the listing stays live. It goes live once the payment clears.</p>
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {DURATION_OPTIONS.map((opt) => (
+            <button key={opt.days} type="button" onClick={() => setDays(opt.days)}
+              className={`p-3 rounded-xl border-2 text-center transition ${days === opt.days ? 'border-accent bg-accent-lt' : 'border-gray-200 hover:border-gray-300'}`}>
+              <div className="text-[11.5px] font-extrabold text-gray-500 uppercase tracking-wider">{opt.label}</div>
+              <div className="text-[20px] font-extrabold mt-1">${opt.price}</div>
+            </button>
+          ))}
+        </div>
+        <button onClick={pay} disabled={busy}
+          className="w-full h-10 btn-gradient text-white font-bold rounded-full text-[13px] inline-flex items-center justify-center gap-2 disabled:opacity-60">
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} Continue to payment
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function NewJobModal({ company, onClose, onCreated, showToast }) {
   const [form, setForm] = useState({

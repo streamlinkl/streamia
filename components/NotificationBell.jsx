@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bell, BadgeCheck, Eye, Heart, MessageSquare, Handshake, UserPlus, Repeat2 } from 'lucide-react'
+import { Bell, BadgeCheck, Eye, Heart, MessageSquare, Handshake, UserPlus, Repeat2, Gift } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { notificationApi } from '@/lib/api-client'
 import { getSocket } from '@/lib/socket'
@@ -15,6 +15,11 @@ const TYPE_META = {
   post_comment:        { Icon: MessageSquare, color: 'text-blue-500',   text: 'commented on your post' },
   post_repost:         { Icon: Repeat2,      color: 'text-emerald-600', text: 'reposted your post' },
   profile_view:        { Icon: Eye,          color: 'text-indigo-500',  text: 'viewed your profile' },
+  offer_received:      { Icon: Gift,         color: 'text-accent',      text: 'sent you an offer' },
+  offer_accepted:      { Icon: Handshake,    color: 'text-emerald-500', text: 'accepted your offer' },
+  offer_declined:      { Icon: Gift,         color: 'text-gray-500',    text: 'declined your offer' },
+  offer_withdrawn:     { Icon: Gift,         color: 'text-gray-500',    text: 'withdrew an offer' },
+  offer_completed:     { Icon: BadgeCheck,   color: 'text-emerald-500', text: 'marked your deal as completed' },
   admin:               { Icon: BadgeCheck,   color: 'text-amber-500',   text: '' },
 }
 

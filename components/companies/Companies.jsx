@@ -6,6 +6,7 @@ import { companyApi, reviewApi } from '@/lib/api-client'
 import { useAppStore, useAuthStore } from '@/lib/store'
 import StarRating from '@/components/StarRating'
 import ImageUpload from '@/components/ImageUpload'
+import { OpenDealsTab, UpdatesTab } from '@/components/companies/CompanyTabs'
 import { formatDistanceToNow } from 'date-fns'
 
 const FILTERS = ['All', 'Sponsors', 'Esports', 'Agencies', 'Hardware', 'Streaming']
@@ -268,9 +269,7 @@ export default function CompaniesPage() {
                     )}
                   </div>
                 )}
-                {companyTab === 'Open Deals' && (
-                  <div className="text-center py-8 text-[13px] text-gray-400">No open deals listed yet.</div>
-                )}
+                {companyTab === 'Open Deals' && <OpenDealsTab key={selected.id} company={selected} />}
                 {companyTab === 'Reviews' && (
                   <div>
                     {!reviewData ? (
@@ -344,9 +343,7 @@ export default function CompaniesPage() {
                     )}
                   </div>
                 )}
-                {companyTab === 'Updates' && (
-                  <div className="text-center py-8 text-[13px] text-gray-400">No updates yet.</div>
-                )}
+                {companyTab === 'Updates' && <UpdatesTab key={selected.id} company={selected} canEdit={Boolean(user?.id) && selected.ownerId === user.id} />}
               </div>
             </div>
           )}

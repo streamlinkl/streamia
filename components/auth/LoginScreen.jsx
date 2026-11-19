@@ -126,7 +126,7 @@ function LoginCard() {
       <p className="pt-8 text-center text-[12px] leading-5 text-black/30">
         By continuing, you agree to StreamLink&apos;s
         <br />
-        <span className="underline">Terms of Service</span> and <span className="underline">Privacy Policy</span>.
+        <a href="/terms" className="underline hover:text-black/60">Terms of Service</a> and <a href="/privacy" className="underline hover:text-black/60">Privacy Policy</a>.
       </p>
     </div>
   )

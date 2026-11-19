@@ -354,7 +354,7 @@ function PlansEditor({ showToast }) {
     adminApi.plans().then((r) => setPlans(r.items ?? [])).catch((e) => showToast(e.message || 'Failed to load plans', 'error'))
   useEffect(() => { load() }, [])
   return (
-    <SectionCard title="Plans" hint="Enter the Stripe price IDs after creating the products in the Stripe Dashboard.">
+    <SectionCard title="Plans" hint="Enter the Stripe price IDs after creating the products in the Stripe Dashboard, and the App Store / Play product IDs (RevenueCat) for in-app purchases.">
       {!plans ? (
         <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 text-accent animate-spin" /></div>
       ) : plans.length === 0 ? (
@@ -371,6 +371,8 @@ function PlansEditor({ showToast }) {
 function PlanRow({ plan, showToast, onSaved }) {
   const [monthly, setMonthly] = useState(plan.stripePriceIdMonthly ?? '')
   const [yearly, setYearly] = useState(plan.stripePriceIdYearly ?? '')
+  const [iapMonthly, setIapMonthly] = useState(plan.rcProductIds?.monthly ?? '')
+  const [iapYearly, setIapYearly] = useState(plan.rcProductIds?.yearly ?? '')
   const [active, setActive] = useState(!!plan.active)
   const [saving, setSaving] = useState(false)
   const save = async () => {
@@ -379,6 +381,10 @@ function PlanRow({ plan, showToast, onSaved }) {
       await adminApi.updatePlan(plan.id, {
         stripePriceIdMonthly: monthly.trim() || null,
         stripePriceIdYearly: yearly.trim() || null,
+        rcProductIds: {
+          ...(iapMonthly.trim() ? { monthly: iapMonthly.trim() } : {}),
+          ...(iapYearly.trim() ? { yearly: iapYearly.trim() } : {}),
+        },
         active,
       })
       showToast('Plan updated')
@@ -408,6 +414,10 @@ function PlanRow({ plan, showToast, onSaved }) {
         <input value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="Monthly price ID (price_…)"
           className="h-9 border border-gray-200 rounded-lg px-3 text-[12.5px] outline-none focus:border-accent" />
         <input value={yearly} onChange={(e) => setYearly(e.target.value)} placeholder="Yearly price ID (optional)"
+          className="h-9 border border-gray-200 rounded-lg px-3 text-[12.5px] outline-none focus:border-accent" />
+        <input value={iapMonthly} onChange={(e) => setIapMonthly(e.target.value)} placeholder="App Store / Play monthly product ID"
+          className="h-9 border border-gray-200 rounded-lg px-3 text-[12.5px] outline-none focus:border-accent" />
+        <input value={iapYearly} onChange={(e) => setIapYearly(e.target.value)} placeholder="App Store / Play yearly product ID (optional)"
           className="h-9 border border-gray-200 rounded-lg px-3 text-[12.5px] outline-none focus:border-accent" />
       </div>
       <button onClick={save} disabled={saving}

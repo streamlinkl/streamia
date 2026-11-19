@@ -99,6 +99,14 @@ export default function MessagesPage() {
 
   useEffect(() => { fetchConversations() }, [profile])
 
+  // /messages?with=<userId> (e.g. "Message" on an offer) opens that thread directly.
+  useEffect(() => {
+    if (!profile) return
+    const id = new URLSearchParams(window.location.search).get('with')
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return
+    profileApi.get(id).then((p) => p?.id && startNewDM(p)).catch(() => {})
+  }, [profile?.id])
+
   useEffect(() => {
     if (!activeConvo) return
     fetchMessages(activeConvo.partner.id)
