@@ -66,7 +66,7 @@ export default function CompaniesPage() {
       })
       setCompanies((cs) => cs.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)))
       setSelected((s) => ({ ...s, ...updated }))
-      showToast('Company page updated')
+      showToast(updated?.moderation?.pending?.length ? 'Company page updated — the new image is being reviewed and will appear once approved.' : 'Company page updated')
       setShowEdit(false)
     } catch (err) {
       showToast(err.message || 'Could not save', 'error')

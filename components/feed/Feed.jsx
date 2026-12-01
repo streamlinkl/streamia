@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
 import {
-  Image as ImageIcon, Loader2, X,
+  Building2, Image as ImageIcon, Loader2, MapPin, X,
 } from 'lucide-react'
 import { postApi, profileApi, uploadFile } from '@/lib/api-client'
 import { useAuthStore, useAppStore } from '@/lib/store'
@@ -32,16 +32,17 @@ export default function Feed({ initialPosts = [] }) {
   const { profile } = useAuthStore()
 
   return (
-    <div className="max-w-[1100px] mx-auto px-3 py-4">
-      <div className="grid grid-cols-1 md:grid-cols-[260px_1fr_280px] gap-4">
+    // LinkedIn scale (Lara, 25 Nov 2026): wider page, less empty space on the sides.
+    <div className="max-w-[1240px] mx-auto px-3 md:px-4 py-4 md:py-6">
+      <div className="grid grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)] lg:grid-cols-[250px_minmax(0,1fr)_300px] gap-4 lg:gap-6">
         {/* Left sidebar */}
-        <aside className="hidden md:block space-y-3">
+        <aside className="hidden md:block space-y-4">
           <ProfileSidebar profile={profile} />
           <TrendingTags active={tag} onSelect={(t) => setTag((cur) => (cur === t ? null : t))} />
         </aside>
 
         {/* Feed */}
-        <main className="space-y-3">
+        <main className="space-y-4 min-w-0">
           {/* Mobile-only (QA #8): Live Now, then the composer, then posts. The
               profile card + trending tags stay in the desktop sidebar; the
               profile is one tap away on the avatar. */}
@@ -68,7 +69,7 @@ export default function Feed({ initialPosts = [] }) {
         </main>
 
         {/* Right sidebar */}
-        <aside className="hidden md:block space-y-3 sticky top-20">
+        <aside className="hidden lg:block space-y-4 self-start sticky top-[84px]">
           <LiveNowSidebar />
         </aside>
       </div>
@@ -108,9 +109,10 @@ function Composer() {
     if (!content.trim() && !mediaUrl) return
     setLoading(true)
     try {
-      await postApi.create({ content: content.trim() || ' ', mediaUrl: mediaUrl || null, postType: mediaUrl ? 'clip' : 'text' })
+      const created = await postApi.create({ content: content.trim() || ' ', mediaUrl: mediaUrl || null, postType: mediaUrl ? 'clip' : 'text' })
       setContent(''); setMediaUrl('')
-      showToast('Posted')
+      // Images are scanned first; a borderline one waits for the moderation team.
+      showToast(created?.moderation?.status === 'pending' ? 'Posted — your image is being reviewed and will appear once approved.' : 'Posted')
       // Optimistically reload the feed
       const { mutate } = await import('swr')
       mutate('feed')
@@ -126,7 +128,7 @@ function Composer() {
   return (
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
       <div className="flex gap-3 items-start mb-3">
-        <div className="w-10 h-10 rounded-full bg-graduate-radial flex items-center justify-center text-white font-bold text-sm flex-shrink-0 overflow-hidden">
+        <div className="w-12 h-12 rounded-full bg-graduate-radial flex items-center justify-center text-white font-bold text-[15px] flex-shrink-0 overflow-hidden">
           {profile?.avatarUrl
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={profile.avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -134,7 +136,7 @@ function Composer() {
         </div>
         <div className="flex-1">
           <textarea
-            className="w-full min-h-[44px] max-h-32 bg-bg border border-gray-200 rounded-2xl px-4 py-2.5 text-[13px] outline-none focus:bg-white focus:border-accent transition resize-none"
+            className="w-full min-h-[48px] max-h-40 bg-bg border border-gray-200 rounded-3xl px-4 py-3 text-[15px] outline-none focus:bg-white focus:border-accent transition resize-none"
             placeholder="Share something with the community…"
             value={content}
             rows={1}
@@ -159,14 +161,14 @@ function Composer() {
       </div>
       <div className="flex justify-between items-center">
         <button type="button" onClick={pickImage} disabled={uploading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] text-gray-500 hover:text-accent font-semibold transition rounded-full hover:bg-accent-lt disabled:opacity-50">
+          className="inline-flex items-center gap-2 px-3 py-2 text-[14px] text-gray-600 hover:text-accent font-semibold transition rounded-full hover:bg-accent-lt disabled:opacity-50">
           {uploading
-            ? <><Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2.25} /> Uploading…</>
-            : <><ImageIcon className="w-3.5 h-3.5" strokeWidth={2.25} /> Add image</>}
+            ? <><Loader2 className="w-5 h-5 animate-spin" strokeWidth={2.25} /> Uploading…</>
+            : <><ImageIcon className="w-5 h-5" strokeWidth={2.25} /> Add image</>}
         </button>
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onFile} />
         <button onClick={handlePost} disabled={(!content.trim() && !mediaUrl) || loading}
-          className="px-5 py-1.5 btn-gradient text-white text-[13px] font-bold rounded-full transition disabled:opacity-50 flex items-center gap-2">
+          className="px-6 py-2 btn-gradient text-white text-[14px] font-bold rounded-full transition disabled:opacity-50 flex items-center gap-2">
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2.5} /> : null}
           Post
         </button>
@@ -182,29 +184,50 @@ function ProfileSidebar({ profile }) {
   const initials = profile.displayName?.slice(0, 2).toUpperCase() || '??'
   return (
     <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-      {profile.bannerUrl
-        ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.bannerUrl} alt="" className="h-14 w-full object-cover" />
-        )
-        : <div className="h-14 bg-aurora opacity-70" />}
+      <Link href="/profile" aria-label="My profile" className="block">
+        {profile.bannerUrl
+          ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={profile.bannerUrl} alt="" className="h-[84px] w-full object-cover" />
+          )
+          : <div className="h-[84px] bg-aurora opacity-70" />}
+      </Link>
       <div className="px-4 pb-4">
-        <div className="w-14 h-14 rounded-full bg-graduate-radial border-4 border-white -mt-7 flex items-center justify-center text-white font-extrabold text-lg overflow-hidden mb-2">
+        {/* ~135px photo overlapping the banner (LinkedIn-style card). */}
+        <Link href="/profile" aria-label="My profile"
+          className="block w-[124px] h-[124px] xl:w-[132px] xl:h-[132px] rounded-full bg-graduate-radial border-4 border-white -mt-[62px] xl:-mt-[66px] items-center justify-center text-white font-extrabold text-[34px] overflow-hidden mb-3 shadow-sm">
           {profile.avatarUrl
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={profile.avatarUrl} alt="" className="w-full h-full object-cover" />
-            : initials}
-        </div>
-        <div className="font-extrabold text-[14px] flex items-center gap-1">
+            : <span className="w-full h-full flex items-center justify-center">{initials}</span>}
+        </Link>
+        <Link href="/profile" className="font-extrabold text-[18px] leading-tight flex items-center gap-1.5 min-w-0 hover:underline">
           <span className="truncate">{profile.displayName}</span>
-          {profile.isVerified && <PremiumBadge size={13} />}
-        </div>
-        <div className="text-[11.5px] text-gray-400 mb-3">@{profile.handle}{profile.category && ` · ${profile.category}`}</div>
-        <div className="flex justify-between text-center border-t border-gray-100 pt-3">
+          {profile.isVerified && <PremiumBadge size={15} />}
+        </Link>
+        {profile.headline && <div className="text-[14px] text-gray-800 mt-1 leading-snug">{profile.headline}</div>}
+        {profile.location && (
+          <div className="text-[13px] text-gray-500 mt-1 flex items-center gap-1 min-w-0">
+            <MapPin className="w-3.5 h-3.5 flex-shrink-0" strokeWidth={2.25} />
+            <span className="truncate">{profile.location}</span>
+          </div>
+        )}
+        {profile.affiliation && (
+          <div className="mt-2.5 flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-md bg-accent-lt text-accent flex items-center justify-center flex-shrink-0">
+              <Building2 className="w-4 h-4" strokeWidth={2.25} />
+            </span>
+            <span className="text-[14px] font-bold text-gray-800 truncate">{profile.affiliation}</span>
+          </div>
+        )}
+        {!profile.headline && !profile.affiliation && (
+          <div className="text-[13px] text-gray-400 mt-1">@{profile.handle}{profile.category && ` · ${profile.category}`}</div>
+        )}
+        <div className="flex justify-between text-center border-t border-gray-100 pt-3 mt-4">
           {[['Connections', profile.connectionsCount || 0], ['Followers', profile.followersCount || 0]].map(([k, v]) => (
             <div key={k}>
-              <div className="text-[15px] font-extrabold text-accent">{v}</div>
-              <div className="text-[10px] text-gray-400">{k}</div>
+              <div className="text-[17px] font-extrabold text-accent">{v}</div>
+              <div className="text-[12px] text-gray-500">{k}</div>
             </div>
           ))}
         </div>
@@ -219,7 +242,7 @@ function TrendingTags({ active, onSelect }) {
   const tags = data?.items ?? null
   return (
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
-      <div className="text-[12.5px] font-extrabold text-gray-500 uppercase tracking-wider mb-3">Trending Tags</div>
+      <div className="text-[13px] font-extrabold text-gray-500 uppercase tracking-wider mb-3">Trending Tags</div>
       {!tags ? (
         <div className="text-[11.5px] text-gray-400">Loading…</div>
       ) : tags.length === 0 ? (
@@ -228,7 +251,7 @@ function TrendingTags({ active, onSelect }) {
         <div className="flex flex-wrap gap-1.5">
           {tags.map(({ tag, posts }) => (
             <button key={tag} onClick={() => onSelect(tag)} title={`${posts} post${posts === 1 ? '' : 's'} this week`}
-              className={`text-[11.5px] font-bold px-2.5 py-1 rounded-full transition ${active === tag ? 'bg-accent text-white' : 'text-accent bg-accent-lt hover:bg-accent hover:text-white'}`}>
+              className={`text-[13px] font-bold px-3 py-1 rounded-full transition ${active === tag ? 'bg-accent text-white' : 'text-accent bg-accent-lt hover:bg-accent hover:text-white'}`}>
               #{tag}
             </button>
           ))}
@@ -244,7 +267,7 @@ function LiveNowSidebar() {
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm">
       <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
         <div className="w-2 h-2 bg-live rounded-full animate-pulse" />
-        <span className="text-[12.5px] font-extrabold">Live Now</span>
+        <span className="text-[14px] font-extrabold">Live Now</span>
       </div>
       {!live ? (
         <div className="px-4 py-6 text-center text-[11.5px] text-gray-400">Loading…</div>
@@ -255,18 +278,18 @@ function LiveNowSidebar() {
           const initials = (s.displayName || '??').slice(0, 2).toUpperCase()
           const Inner = (
             <>
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-live to-red-400 flex items-center justify-center text-white font-bold text-xs overflow-hidden flex-shrink-0">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-live to-red-400 flex items-center justify-center text-white font-bold text-xs overflow-hidden flex-shrink-0">
                 {s.avatarUrl
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={s.avatarUrl} alt="" className="w-full h-full object-cover" />
                   : initials}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[12px] font-bold flex items-center gap-1 min-w-0">
+                <div className="text-[14px] font-bold flex items-center gap-1 min-w-0">
                   <span className="truncate">{s.displayName}</span>
-                  {s.isVerified && <PremiumBadge size={11} />}
+                  {s.isVerified && <PremiumBadge size={12} />}
                 </div>
-                <div className="text-[10.5px] text-gray-400 truncate">@{s.handle}{s.category ? ` · ${s.category}` : ''}</div>
+                <div className="text-[12px] text-gray-400 truncate">@{s.handle}{s.category ? ` · ${s.category}` : ''}</div>
               </div>
               <div className="w-1.5 h-1.5 bg-live rounded-full flex-shrink-0" />
             </>

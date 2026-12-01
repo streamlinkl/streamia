@@ -4,7 +4,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import {
-  BarChart3, Bookmark, Camera, Check, Clock, Eye, FileText, Gift, Handshake,
+  BarChart3, Bookmark, Building2, Camera, Check, Clock, Eye, FileText, Flag, Gift, Handshake,
   Loader2, MapPin, Pencil, Plus, Radio, Rocket, Users, X,
 } from 'lucide-react'
 import { connectionApi, favoritesApi, followApi, platformApi, postApi, profileApi, uploadFile } from '@/lib/api-client'
@@ -14,6 +14,7 @@ import PostCard from '@/components/feed/PostCard'
 import PremiumBadge from '@/components/PremiumBadge'
 import ScheduleTab from '@/components/profile/ScheduleTab'
 import SendOfferModal from '@/components/offers/SendOfferModal'
+import ReportDialog from '@/components/ReportDialog'
 
 const ImageCropModal = dynamic(() => import('@/components/ImageCropModal'), { ssr: false })
 
@@ -121,6 +122,7 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
   const me = useAuthStore((s) => s.user)
   const isBrandViewer = me?.role === 'company' || me?.role === 'admin'
   const [showOffer, setShowOffer] = useState(false)
+  const [showReport, setShowReport] = useState(false)
 
   // Only company / admin viewers can favourite a creator (Block F).
   useEffect(() => {
@@ -168,7 +170,9 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
       const updated = await profileApi.updateMe({ [field]: url })
       setProfile((p) => ({ ...(p ?? {}), ...updated }))
       await fetchProfile()
-      showToast(kind === 'banner' ? 'Cover updated' : 'Profile photo updated')
+      // New photos are scanned first; a borderline one waits for the moderation team.
+      if (updated?.moderation?.pending?.length) showToast('Thanks — your new photo is being reviewed and will appear once approved.')
+      else showToast(kind === 'banner' ? 'Cover updated' : 'Profile photo updated')
       setCropTarget(null)
     } catch (err) {
       showToast(err.message || 'Upload failed', 'error')
@@ -345,6 +349,12 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
                       : <Handshake className="w-3.5 h-3.5" strokeWidth={2.5} />}
                     {connState === 'connected' ? 'Connected' : connState === 'requested' ? 'Requested' : connState === 'incoming' ? 'Accept' : 'Connect'}
                   </button>
+                  {me && (
+                    <button onClick={() => setShowReport(true)} aria-label="Report profile" title="Report profile"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-gray-200 text-gray-400 hover:border-gray-400 hover:text-red-500 transition">
+                      <Flag className="w-3.5 h-3.5" strokeWidth={2.5} />
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -366,6 +376,16 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
               </span>
             )}
           </div>
+          {(profile.headline || profile.affiliation) && (
+            <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-[14px] text-gray-800 mb-2">
+              {profile.headline && <span className="font-semibold">{profile.headline}</span>}
+              {profile.affiliation && (
+                <span className="inline-flex items-center gap-1 text-gray-600">
+                  <Building2 className="w-3.5 h-3.5" strokeWidth={2.25} /> {profile.affiliation}
+                </span>
+              )}
+            </div>
+          )}
           {profile.bio && <p className="text-[13.5px] text-gray-600 leading-relaxed mb-3 max-w-xl">{profile.bio}</p>}
 
           {profile.contentCategories?.length > 0 && (
@@ -510,6 +530,7 @@ export default function Profile({ initialProfile, initialPosts = [], viewingOwn 
       )}
 
       {showOffer && <SendOfferModal creator={profile} onClose={() => setShowOffer(false)} />}
+      {showReport && <ReportDialog targetType="profile" targetId={profile.id} onClose={() => setShowReport(false)} />}
 
       {/* Connections modal */}
       {showConnections && (

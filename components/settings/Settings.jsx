@@ -66,6 +66,8 @@ function ProfileTab({ profile, showToast, refresh }) {
     country: profile?.country || '',
     language: profile?.language || 'en',
     location: profile?.location || '',
+    headline: profile?.headline || '',
+    affiliation: profile?.affiliation || '',
     website: profile?.website || '',
     platformLinks: profile?.platformLinks || {},
     featuredPlatforms: profile?.featuredPlatforms || [],
@@ -86,8 +88,9 @@ function ProfileTab({ profile, showToast, refresh }) {
       patch.platformLinks = Object.fromEntries(
         Object.entries(form.platformLinks || {}).filter(([, v]) => v && v.trim())
       )
-      await profileApi.updateMe(patch)
-      showToast('Profile updated')
+      const saved = await profileApi.updateMe(patch)
+      // New photos are scanned first; a borderline one waits for the moderation team.
+      showToast(saved?.moderation?.pending?.length ? 'Profile updated — your new photo is being reviewed and will appear once approved.' : 'Profile updated')
       await refresh()
     } catch (err) {
       if (err.code === 'HANDLE_TAKEN') showToast('That handle is already taken', 'error')
@@ -146,6 +149,20 @@ function ProfileTab({ profile, showToast, refresh }) {
                 onChange={(e) => setForm({ ...form, handle: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })}
                 className="w-full h-10 bg-bg border border-gray-200 rounded-lg pl-7 pr-3 text-sm outline-none focus:border-accent" />
             </div>
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Headline">
+            <input type="text" value={form.headline} maxLength={120}
+              onChange={(e) => setForm({ ...form, headline: e.target.value })}
+              placeholder="e.g. Affiliate Manager, Variety streamer"
+              className="w-full h-10 bg-bg border border-gray-200 rounded-lg px-3 text-sm outline-none focus:border-accent" />
+          </Field>
+          <Field label="Agency / brand">
+            <input type="text" value={form.affiliation} maxLength={80}
+              onChange={(e) => setForm({ ...form, affiliation: e.target.value })}
+              placeholder="Who you work with or for"
+              className="w-full h-10 bg-bg border border-gray-200 rounded-lg px-3 text-sm outline-none focus:border-accent" />
           </Field>
         </div>
         <Field label="Bio">

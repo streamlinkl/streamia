@@ -1,20 +1,14 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@/lib/router-shim'
-import { Crown, Medal, Trophy } from 'lucide-react'
+import { Crown, Medal, Sparkles, Trophy } from 'lucide-react'
 import { leaderboardApi, platformApi } from '@/lib/api-client'
 import PremiumBadge from '@/components/PremiumBadge'
 import { useAppStore } from '@/lib/store'
 
-function formatPeriodLabel(period, periodStart) {
-  if (!periodStart) return ''
-  const d = new Date(periodStart)
-  if (period === 'weekly') {
-    const end = new Date(d.getTime() + 6 * 24 * 60 * 60 * 1000)
-    const fmt = (x) => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    return `Week of ${fmt(d)} – ${fmt(end)}`
-  }
-  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+// Ranking is automatic over a rolling window (plus the team's pins and features).
+function formatPeriodLabel(period) {
+  return period === 'weekly' ? 'Most active creators · last 7 days' : 'Most active creators · last 30 days'
 }
 
 function rankBadge(rank) {
@@ -28,7 +22,7 @@ function rankBadge(rank) {
 export default function LeaderboardPage() {
   const { showToast } = useAppStore()
   const [period, setPeriod] = useState('weekly')
-  const [platformFilter, setPlatformFilter] = useState('') // '' = any, 'overall' = null platform
+  const [platformFilter, setPlatformFilter] = useState('') // '' = all platforms
   const [data, setData] = useState(null)
   const [platforms, setPlatforms] = useState([])
   const [loading, setLoading] = useState(true)
@@ -41,8 +35,7 @@ export default function LeaderboardPage() {
     let cancelled = false
     setLoading(true)
     const opts = { period }
-    if (platformFilter === 'overall') opts.overall = true
-    else if (platformFilter) opts.platform = platformFilter
+    if (platformFilter) opts.platform = platformFilter
     leaderboardApi.list(opts)
       .then((d) => { if (!cancelled) setData(d) })
       .catch((err) => { if (!cancelled) { showToast(err.message || 'Failed to load', 'error'); setData({ items: [] }) } })
@@ -60,7 +53,7 @@ export default function LeaderboardPage() {
             <Trophy className="w-5 h-5 text-amber-500" strokeWidth={2.5} />
             Leaderboard
           </h1>
-          <p className="text-sm text-gray-400 mt-0.5">{formatPeriodLabel(period, data?.periodStart)}</p>
+          <p className="text-sm text-gray-400 mt-0.5">{formatPeriodLabel(period)}</p>
         </div>
         <div className="flex items-center gap-2">
           {['weekly', 'monthly'].map((p) => (
@@ -80,11 +73,6 @@ export default function LeaderboardPage() {
           className={`px-3 py-1.5 rounded-full text-[12px] font-bold transition ${platformFilter === '' ? 'bg-accent text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
           All
         </button>
-        <button
-          onClick={() => setPlatformFilter('overall')}
-          className={`px-3 py-1.5 rounded-full text-[12px] font-bold transition ${platformFilter === 'overall' ? 'bg-accent text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
-          Overall
-        </button>
         {topPlatforms.map((p) => (
           <button key={p.slug} onClick={() => setPlatformFilter(p.slug)}
             className={`px-3 py-1.5 rounded-full text-[12px] font-bold transition ${platformFilter === p.slug ? 'bg-accent text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
@@ -93,6 +81,32 @@ export default function LeaderboardPage() {
           </button>
         ))}
       </div>
+
+      {data?.featured?.length > 0 && (
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-4">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-gray-500 uppercase tracking-wider mb-3">
+            <Sparkles className="w-4 h-4 text-amber-500" strokeWidth={2.5} /> Featured
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {data.featured.map((f) => (
+              <Link key={f.id} to={`/profile/${f.profile.id}`}
+                className="flex-shrink-0 w-44 border border-gray-100 rounded-xl p-3 hover:border-gray-300 transition">
+                <div className="w-12 h-12 rounded-full bg-graduate-radial flex items-center justify-center text-white font-extrabold text-sm overflow-hidden mb-2">
+                  {f.profile.avatarUrl
+                    ? <img src={f.profile.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    : (f.profile.displayName || '??').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="flex items-center gap-1 min-w-0">
+                  <span className="text-[13.5px] font-extrabold truncate">{f.profile.displayName}</span>
+                  {f.profile.isVerified && <PremiumBadge size={12} />}
+                </div>
+                <div className="text-[11.5px] text-gray-400 truncate">@{f.profile.handle}</div>
+                {f.note && <div className="text-[11.5px] text-gray-600 mt-1.5 line-clamp-2">{f.note}</div>}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
         {loading ? (
@@ -103,7 +117,7 @@ export default function LeaderboardPage() {
               <Trophy className="w-5 h-5 text-gray-400" strokeWidth={2} />
             </div>
             <div className="font-bold text-gray-600">No rankings yet</div>
-            <div className="text-sm text-gray-400 mt-1">Check back soon — admins publish rankings each period.</div>
+            <div className="text-sm text-gray-400 mt-1">Rankings fill in as creators post, get likes and gain followers.</div>
           </div>
         ) : (
           <div>

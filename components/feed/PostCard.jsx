@@ -8,19 +8,20 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { mutate } from 'swr'
 import {
-  Heart, Loader2, MessageCircle, MoreHorizontal, Repeat2, Send, Share2, Trash2, X,
+  Flag, Heart, Loader2, MessageCircle, MoreHorizontal, Repeat2, Send, Share2, Trash2, X,
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { postApi } from '@/lib/api-client'
 import { useAuthStore, useAppStore } from '@/lib/store'
 import PremiumBadge from '@/components/PremiumBadge'
 import PostImage from '@/components/feed/PostImage'
+import ReportDialog from '@/components/ReportDialog'
 
-function Avatar({ author, size = 44 }) {
+function Avatar({ author, size = 48 }) {
   const initials = author?.displayName?.slice(0, 2).toUpperCase() || '??'
   return (
     <Link href={`/profile/${author?.id}`} style={{ width: size, height: size }}
-      className="rounded-full bg-graduate-radial flex items-center justify-center text-white font-bold text-sm flex-shrink-0 overflow-hidden hover:opacity-80 transition">
+      className="rounded-full bg-graduate-radial flex items-center justify-center text-white font-bold text-[15px] flex-shrink-0 overflow-hidden hover:opacity-80 transition">
       {author?.avatarUrl
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={author.avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -45,14 +46,14 @@ function PostMenu({ items }) {
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Post options" aria-expanded={open}
-        className="w-8 h-8 inline-flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition">
-        <MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={2.25} />
+        className="w-9 h-9 inline-flex items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition">
+        <MoreHorizontal className="w-5 h-5" strokeWidth={2.25} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-9 z-20 min-w-[170px] bg-white border border-gray-200 rounded-xl shadow-lg py-1">
+        <div role="menu" className="absolute right-0 top-10 z-20 min-w-[180px] bg-white border border-gray-200 rounded-xl shadow-lg py-1">
           {items.map((it) => (
             <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.onClick() }}
-              className={`w-full flex items-center gap-2 px-3 py-2 text-[13px] font-semibold text-left hover:bg-gray-50 ${it.danger ? 'text-red-600' : 'text-gray-700'}`}>
+              className={`w-full flex items-center gap-2 px-3 py-2.5 text-[14px] font-semibold text-left hover:bg-gray-50 ${it.danger ? 'text-red-600' : 'text-gray-700'}`}>
               <it.Icon className="w-4 h-4" strokeWidth={2.25} /> {it.label}
             </button>
           ))}
@@ -87,6 +88,7 @@ export default function PostCard({ post, onDeleted }) {
   }, [target.viewerHasReposted, target.repostsCount])
   const [showLikers, setShowLikers] = useState(false)
   const [showComments, setShowComments] = useState(false)
+  const [showReport, setShowReport] = useState(false)
   const timeAgo = target.createdAt ? formatDistanceToNow(new Date(target.createdAt), { addSuffix: true }) : ''
 
   // Logged-out viewers (public /post/[id]) are sent to sign in for actions.
@@ -152,6 +154,7 @@ export default function PostCard({ post, onDeleted }) {
   const menu = []
   if (me && target.author?.id === me.id) menu.push({ label: 'Delete post', Icon: Trash2, danger: true, onClick: handleDelete })
   if (me && reposter?.id === me.id && reposted) menu.push({ label: 'Undo repost', Icon: Repeat2, onClick: handleRepost })
+  if (me && target.author?.id !== me.id) menu.push({ label: 'Report post', Icon: Flag, onClick: () => setShowReport(true) })
 
   // Original was deleted between list fetch and render — nothing to show.
   if (post.repostOfId && !post.repostOf) return null
@@ -159,8 +162,8 @@ export default function PostCard({ post, onDeleted }) {
   return (
     <article className="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition">
       {reposter && (
-        <div className="flex items-center gap-1.5 px-4 pt-3 text-[11.5px] font-semibold text-gray-400">
-          <Repeat2 className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden />
+        <div className="flex items-center gap-1.5 px-4 pt-3 text-[13px] font-semibold text-gray-400">
+          <Repeat2 className="w-4 h-4" strokeWidth={2.5} aria-hidden />
           <Link href={`/profile/${reposter.id}`} className="hover:underline">
             {reposter.id === me?.id ? 'You' : reposter.displayName} reposted
           </Link>
@@ -170,55 +173,56 @@ export default function PostCard({ post, onDeleted }) {
         <Avatar author={target.author} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <Link href={`/profile/${target.author?.id}`} className="text-[13.5px] font-bold hover:underline truncate">{target.author?.displayName || 'Unknown'}</Link>
-            {target.author?.isVerified && <PremiumBadge size={13} />}
-            {target.author?.isLive && <span className="text-[9.5px] bg-live text-white font-black px-1.5 py-0.5 rounded-full">LIVE</span>}
+            <Link href={`/profile/${target.author?.id}`} className="text-[15px] font-bold hover:underline truncate">{target.author?.displayName || 'Unknown'}</Link>
+            {target.author?.isVerified && <PremiumBadge size={14} />}
+            {target.author?.isLive && <span className="text-[10px] bg-live text-white font-black px-1.5 py-0.5 rounded-full">LIVE</span>}
           </div>
           <div className="flex items-center gap-2 mt-0.5">
-            {target.author?.category && <span className="text-[11.5px] text-gray-400">{target.author.category}</span>}
-            <Link href={`/post/${target.id}`} className="text-[11px] text-gray-300 hover:text-gray-500 hover:underline">{timeAgo}</Link>
+            {target.author?.category && <span className="text-[13px] text-gray-500">{target.author.category}</span>}
+            <Link href={`/post/${target.id}`} className="text-[12.5px] text-gray-400 hover:text-gray-600 hover:underline">{timeAgo}</Link>
           </div>
         </div>
         {/* Share sits top-right of the card header (QA #3) */}
         <div className="flex items-center gap-0.5 -mr-1.5 -mt-1">
           <button type="button" onClick={handleShare} aria-label="Share post"
-            className="w-8 h-8 inline-flex items-center justify-center rounded-full text-gray-400 hover:text-accent hover:bg-accent-lt transition">
-            <Share2 className="w-4 h-4" strokeWidth={2.25} />
+            className="w-9 h-9 inline-flex items-center justify-center rounded-full text-gray-400 hover:text-accent hover:bg-accent-lt transition">
+            <Share2 className="w-[18px] h-[18px]" strokeWidth={2.25} />
           </button>
           <PostMenu items={menu} />
         </div>
       </div>
       {target.content?.trim() && (
         <div className="px-4 py-3">
-          <p className="text-[13.5px] leading-relaxed text-gray-800 whitespace-pre-wrap">{target.content}</p>
+          <p className="text-[15px] leading-relaxed text-gray-900 whitespace-pre-wrap">{target.content}</p>
         </div>
       )}
       {target.mediaUrl && (
-        <div className={`px-4 pb-3 ${target.content?.trim() ? '' : 'pt-3'}`}>
-          <PostImage src={target.mediaUrl} />
+        <div className={target.content?.trim() ? '' : 'pt-3'}>
+          <PostImage src={target.mediaUrl} flush />
         </div>
       )}
       <div className="flex border-t border-gray-100">
         <button onClick={handleLike}
-          className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 text-[12px] font-semibold transition hover:bg-gray-50 rounded-bl-xl
+          className={`flex-1 inline-flex items-center justify-center gap-2 py-3 text-[14px] font-semibold transition hover:bg-gray-50 rounded-bl-xl
             ${liked ? 'text-live' : 'text-gray-500'}`}>
-          <Heart className="w-4 h-4" fill={liked ? 'currentColor' : 'none'} strokeWidth={2.25} />
+          <Heart className="w-5 h-5" fill={liked ? 'currentColor' : 'none'} strokeWidth={2.25} />
           <span onClick={(e) => { e.stopPropagation(); if (count > 0) setShowLikers(true) }} className={count > 0 ? 'hover:underline' : ''}>{count}</span>
         </button>
         <button onClick={() => { if (requireMe()) setShowComments((s) => !s) }}
-          className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 text-[12px] font-semibold transition hover:bg-gray-50
+          className={`flex-1 inline-flex items-center justify-center gap-2 py-3 text-[14px] font-semibold transition hover:bg-gray-50
             ${showComments ? 'text-accent' : 'text-gray-500'}`}>
-          <MessageCircle className="w-4 h-4" strokeWidth={2.25} /> {commentCount}
+          <MessageCircle className="w-5 h-5" strokeWidth={2.25} /> {commentCount}
         </button>
         <button onClick={handleRepost} disabled={reposting} aria-pressed={reposted}
-          className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 text-[12px] font-semibold transition hover:bg-gray-50 rounded-br-xl disabled:opacity-60
+          className={`flex-1 inline-flex items-center justify-center gap-2 py-3 text-[14px] font-semibold transition hover:bg-gray-50 rounded-br-xl disabled:opacity-60
             ${reposted ? 'text-emerald-600' : 'text-gray-500'}`}>
-          {reposting ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} /> : <Repeat2 className="w-4 h-4" strokeWidth={2.25} />}
+          {reposting ? <Loader2 className="w-5 h-5 animate-spin" strokeWidth={2.25} /> : <Repeat2 className="w-5 h-5" strokeWidth={2.25} />}
           {reposted ? 'Reposted' : 'Repost'}{repostCount > 0 ? ` · ${repostCount}` : ''}
         </button>
       </div>
       {showComments && <CommentSection postId={target.id} me={me} onCountChange={setCommentCount} />}
       {showLikers && <LikesModal postId={target.id} onClose={() => setShowLikers(false)} />}
+      {showReport && <ReportDialog targetType="post" targetId={target.id} onClose={() => setShowReport(false)} />}
     </article>
   )
 }

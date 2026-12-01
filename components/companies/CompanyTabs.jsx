@@ -63,10 +63,10 @@ export function UpdatesTab({ company, canEdit }) {
     if (!content.trim()) return
     setPosting(true)
     try {
-      await companyApi.postUpdate(company.id, { content: content.trim(), mediaUrl: mediaUrl || null })
+      const created = await companyApi.postUpdate(company.id, { content: content.trim(), mediaUrl: mediaUrl || null })
       setContent(''); setMediaUrl('')
       await mutate()
-      showToast('Update posted')
+      showToast(created?.moderation?.status === 'pending' ? 'Update posted — the image is being reviewed and will appear once approved.' : 'Update posted')
     } catch (err) {
       showToast(err.message || 'Could not post the update', 'error')
     }
